@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Country Info AI Agent</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f2f5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 720px;
+      padding: 20px 0 8px;
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      color: #1a1a2e;
+      font-weight: 700;
+    }
+
+    header p {
+      font-size: 0.875rem;
+      color: #6b7280;
+      margin-top: 4px;
+    }
+
+    #chat-container {
+      width: 100%;
+      max-width: 720px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 180px);
+      min-height: 400px;
+      margin-top: 16px;
+      overflow: hidden;
+    }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .message {
+      display: flex;
+      max-width: 85%;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .message.user  { align-self: flex-end; flex-direction: row-reverse; }
+    .message.agent { align-self: flex-start; }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+
+    .message.user  .avatar { background: #4f46e5; color: #fff; margin-left: 8px; }
+    .message.agent .avatar { background: #e0e7ff; color: #4f46e5; margin-right: 8px; }
+
+    .bubble {
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 0.9375rem;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .message.user  .bubble {
+      background: #4f46e5;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.agent .bubble {
+      background: #f3f4f6;
+      color: #111827;
+      border-bottom-left-radius: 4px;
+    }
+
+    .message.agent.error .bubble {
+      background: #fef2f2;
+      color: #991b1b;
+    }
+
+    .typing-indicator {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      padding: 10px 14px;
+    }
+
+    .typing-indicator span {
+      width: 7px;
+      height: 7px;
+      background: #9ca3af;
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+
+    .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounce {
+      0%, 60%, 100% { transform: translateY(0); }
+      30%            { transform: translateY(-6px); }
+    }
+
+    #input-area {
+      padding: 12px 16px;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+
+    #query-input {
+      flex: 1;
+      resize: none;
+      border: 1px solid #d1d5db;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.9375rem;
+      font-family: inherit;
+      outline: none;
+      min-height: 44px;
+      max-height: 120px;
+      overflow-y: auto;
+      line-height: 1.5;
+      transition: border-color 0.15s;
+    }
+
+    #query-input:focus { border-color: #4f46e5; }
+
+    #send-btn {
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 18px;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+      height: 44px;
+      white-space: nowrap;
+    }
+
+    #send-btn:hover:not(:disabled) { background: #4338ca; }
+    #send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .examples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 4px 20px 16px;
+    }
+
+    .example-chip {
+      background: #ede9fe;
+      color: #4f46e5;
+      border: none;
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-size: 0.8125rem;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s;
+    }
+
+    .example-chip:hover { background: #ddd6fe; }
+
+    .country-badge {
+      display: inline-block;
+      background: #e0e7ff;
+      color: #3730a3;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌍 Country Info AI Agent</h1>
+    <p>Ask anything about countries — population, capitals, currencies, languages, and more.</p>
+  </header>
+
+  <div id="chat-container">
+    <div id="messages">
+      <div class="message agent">
+        <div class="avatar">🤖</div>
+        <div class="bubble">
+          Hello! I can answer questions about any country in the world.
+          Try asking about capitals, populations, currencies, languages, borders, and more.
+        </div>
+      </div>
+    </div>
+
+    <div class="examples" id="examples">
+      <button class="example-chip" onclick="fillExample(this)">Capital of France?</button>
+      <button class="example-chip" onclick="fillExample(this)">What currency does Japan use?</button>
+      <button class="example-chip" onclick="fillExample(this)">Languages spoken in Switzerland</button>
+      <button class="example-chip" onclick="fillExample(this)">Population of Brazil</button>
+      <button class="example-chip" onclick="fillExample(this)">Tell me about New Zealand</button>
+    </div>
+
+    <div id="input-area">
+      <textarea
+        id="query-input"
+        placeholder="Ask about any country…"
+        rows="1"
+        autofocus
+      ></textarea>
+      <button id="send-btn" onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <script>
+    const messagesEl = document.getElementById('messages');
+    const inputEl    = document.getElementById('query-input');
+    const sendBtn    = document.getElementById('send-btn');
+    const examplesEl = document.getElementById('examples');
+
+    // Auto-resize textarea
+    inputEl.addEventListener('input', () => {
+      inputEl.style.height = 'auto';
+      inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + 'px';
+    });
+
+    // Submit on Enter (Shift+Enter = newline)
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    function fillExample(btn) {
+      inputEl.value = btn.textContent;
+      inputEl.focus();
+    }
+
+    function appendMessage(role, text, country, isError) {
+      const wrap = document.createElement('div');
+      wrap.className = 'message ' + role + (isError ? ' error' : '');
+
+      const avatar = document.createElement('div');
+      avatar.className = 'avatar';
+      avatar.textContent = role === 'user' ? '👤' : '🤖';
+
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      bubble.textContent = text;
+
+      if (country && role === 'agent') {
+        const badge = document.createElement('span');
+        badge.className = 'country-badge';
+        badge.textContent = country;
+        bubble.insertBefore(badge, bubble.firstChild);
+        bubble.insertBefore(document.createTextNode(' '), bubble.firstChild);
+        // Reorder: badge after text
+        bubble.textContent = text;
+        bubble.appendChild(badge);
+      }
+
+      wrap.appendChild(avatar);
+      wrap.appendChild(bubble);
+      messagesEl.appendChild(wrap);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return wrap;
+    }
+
+    function showTyping() {
+      const wrap = document.createElement('div');
+      wrap.className = 'message agent';
+      wrap.id = 'typing';
+
+      const avatar = document.createElement('div');
+      avatar.className = 'avatar';
+      avatar.textContent = '🤖';
+
+      const indicator = document.createElement('div');
+      indicator.className = 'bubble typing-indicator';
+      indicator.innerHTML = '<span></span><span></span><span></span>';
+
+      wrap.appendChild(avatar);
+      wrap.appendChild(indicator);
+      messagesEl.appendChild(wrap);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function removeTyping() {
+      const el = document.getElementById('typing');
+      if (el) el.remove();
+    }
+
+    async function sendMessage() {
+      const query = inputEl.value.trim();
+      if (!query) return;
+
+      // Hide example chips after first message
+      examplesEl.style.display = 'none';
+
+      // Show user message
+      appendMessage('user', query);
+
+      // Reset input
+      inputEl.value = '';
+      inputEl.style.height = 'auto';
+      sendBtn.disabled = true;
+      inputEl.disabled = true;
+
+      // Show typing indicator
+      showTyping();
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query }),
+        });
+
+        removeTyping();
+
+        if (!res.ok) {
+          let detail = 'An error occurred. Please try again.';
+          try {
+            const err = await res.json();
+            detail = err.detail || detail;
+          } catch (_) {}
+          appendMessage('agent', detail, null, true);
+          return;
+        }
+
+        const data = await res.json();
+        appendMessage('agent', data.answer, data.country, data.had_error);
+
+      } catch (err) {
+        removeTyping();
+        appendMessage('agent', 'Could not reach the server. Please check your connection.', null, true);
+      } finally {
+        sendBtn.disabled = false;
+        inputEl.disabled = false;
+        inputEl.focus();
+      }
+    }
+  </script>
+</body>
+</html>
