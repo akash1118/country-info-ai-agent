@@ -66,7 +66,6 @@ def _build_context(state: AgentState) -> str:
 
     data = state.get("country_data")
     if data:
-        print(f"data========>{data}")
         parts.append("\nCOUNTRY DATA:")
         if "name_common" in data:
             parts.append(f"  Common name: {data['name_common']}")
